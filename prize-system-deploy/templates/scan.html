@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+
+{% block title %}扫码核验 - 奖品管理系统{% endblock %}
+
+{% block content %}
+<div class="p-8 max-w-3xl mx-auto">
+  <div class="text-center mb-8">
+    <h1 class="text-2xl font-bold text-gray-800">扫码核验</h1>
+    <p class="text-gray-500 mt-1">扫描中奖者二维码或输入核验码进行验证</p>
+  </div>
+
+  <!-- Activity Select -->
+  <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 mb-6">
+    <label class="block text-sm font-medium text-gray-700 mb-2">选择活动</label>
+    <select id="activity-select" onchange="onActivityChange()" class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none bg-white">
+      <option value="">请选择活动</option>
+    </select>
+  </div>
+
+  <!-- Scan Input -->
+  <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-8 mb-6">
+    <div class="relative">
+      <i class="fa-solid fa-barcode absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 text-xl"></i>
+      <input type="text" id="scan-input" class="w-full pl-12 pr-4 py-4 text-lg border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-center tracking-widest" placeholder="请扫描或输入核验码" autocomplete="off">
+    </div>
+    <p class="text-center text-sm text-gray-400 mt-3">按 Enter 键提交核验</p>
+  </div>
+
+  <!-- Result Card -->
+  <div id="result-card" class="hidden rounded-xl shadow-sm border p-6 text-center">
+    <div id="result-icon" class="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
+      <i class="fa-solid fa-check text-3xl"></i>
+    </div>
+    <h3 id="result-title" class="text-xl font-bold mb-2"></h3>
+    <p id="result-detail" class="text-gray-600"></p>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  async function loadActivities() {
+    try {
+      const res = await fetch('/api/activities');
+      const json = res.ok ? await res.json() : null;
+      const data = (json && json.data) || [];
+      const select = document.getElementById('activity-select');
+      if (Array.isArray(data)) {
+        data.forEach(a => {
+          const opt = document.createElement('option');
+          opt.value = a.id;
+          opt.textContent = a.name || '未命名活动';
+          select.appendChild(opt);
+        });
+      }
+    } catch (e) {
+      console.error('加载活动失败', e);
+    }
+  }
+
+  function onActivityChange() {
+    document.getElementById('scan-input').focus();
+  }
+
+  function showResult(type, title, detail) {
+    const card = document.getElementById('result-card');
+    const iconWrap = document.getElementById('result-icon');
+    const icon = iconWrap.querySelector('i');
+    card.classList.remove('hidden', 'bg-green-50', 'border-green-200', 'bg-orange-50', 'border-orange-200', 'bg-red-50', 'border-red-200');
+    iconWrap.classList.remove('bg-green-100', 'text-green-600', 'bg-orange-100', 'text-orange-600', 'bg-red-100', 'text-red-600');
+    icon.className = 'fa-solid text-3xl';
+
+    if (type === 'success') {
+      card.classList.add('bg-green-50', 'border-green-200');
+      iconWrap.classList.add('bg-green-100', 'text-green-600');
+      icon.classList.add('fa-check');
+    } else if (type === 'already') {
+      card.classList.add('bg-orange-50', 'border-orange-200');
+      iconWrap.classList.add('bg-orange-100', 'text-orange-600');
+      icon.classList.add('fa-circle-exclamation');
+    } else {
+      card.classList.add('bg-red-50', 'border-red-200');
+      iconWrap.classList.add('bg-red-100', 'text-red-600');
+      icon.classList.add('fa-xmark');
+    }
+    document.getElementById('result-title').textContent = title;
+    document.getElementById('result-detail').textContent = detail;
+  }
+
+  async function doScan(code) {
+    const activityId = document.getElementById('activity-select').value;
+    if (!activityId) { showResult('error', '请先选择活动', '请在上方选择要核验的活动'); return; }
+    if (!code) return;
+    try {
+      const res = await fetch('/api/scan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ activity_id: parseInt(activityId), code })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        if (data.already_claimed) {
+          showResult('already', '已领取', `${data.name || '该用户'} 的奖品已于 ${data.claimed_at || '此前'} 领取`);
+        } else {
+          showResult('success', '核验成功', `恭喜 ${data.name || ''}，奖品「${data.prize || ''}」核验通过`);
+        }
+      } else {
+        showResult('error', '核验失败', data.message || '未找到匹配记录');
+      }
+    } catch (err) {
+      showResult('error', '网络错误', '请检查网络连接后重试');
+    }
+  }
+
+  document.getElementById('scan-input').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') {
+      const code = this.value.trim();
+      if (code) { doScan(code); this.value = ''; }
+    }
+  });
+
+  document.addEventListener('DOMContentLoaded', function() {
+    document.getElementById('scan-input').focus();
+  });
+
+  loadActivities();
+</script>
+{% endblock %}

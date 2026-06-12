@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+
+{% block title %}二维码 - {{ activity.name if activity else '活动' }} - 奖品管理系统{% endblock %}
+
+{% block content %}
+<div class="p-8">
+  <div class="flex items-center justify-between mb-6">
+    <div class="flex items-center gap-4">
+      <a href="/activities" class="text-gray-500 hover:text-gray-700 transition-colors">
+        <i class="fa-solid fa-arrow-left text-lg"></i>
+      </a>
+      <div>
+        <h1 class="text-2xl font-bold text-gray-800">中奖二维码</h1>
+        <p class="text-gray-500 mt-1">{{ activity.name if activity else '' }}</p>
+      </div>
+    </div>
+    <button onclick="batchDownload()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium flex items-center gap-2 transition-colors">
+      <i class="fa-solid fa-download"></i>
+      批量下载
+    </button>
+  </div>
+
+  <!-- QR Grid -->
+  <div id="qr-grid" class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-6">
+    <div class="col-span-full py-12 text-center text-gray-400">加载中...</div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast" class="fixed top-4 right-4 px-4 py-3 rounded-lg shadow-lg text-white text-sm font-medium hidden z-50"></div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const activityId = {{ activity.id if activity else 'null' }};
+
+  async function loadQRCodes() {
+    if (!activityId) return;
+    try {
+      const res = await fetch(`/api/activities/${activityId}/qr_codes`);
+      const json = res.ok ? await res.json() : null;
+      const data = (json && json.data) || [];
+      const container = document.getElementById('qr-grid');
+      if (!Array.isArray(data) || data.length === 0) {
+        container.innerHTML = '<div class="col-span-full py-12 text-center text-gray-400">暂无二维码</div>';
+        return;
+      }
+      container.innerHTML = data.map(q => `
+        <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 text-center hover:shadow-md transition-shadow">
+          <img src="${q.qr_url || q.url || ''}" alt="二维码" class="w-full aspect-square object-contain mb-3 rounded-lg bg-gray-50" loading="lazy">
+          <p class="text-sm font-medium text-gray-800 truncate">${q.name || '未知'}</p>
+          <p class="text-xs text-gray-500 truncate">${q.prize || ''}</p>
+          <a href="${q.qr_url || q.url || ''}" download="qr-${q.name || 'code'}.png" class="mt-2 inline-block text-xs text-blue-600 hover:text-blue-700 font-medium">下载</a>
+        </div>
+      `).join('');
+    } catch (e) {
+      showToast('加载二维码失败', true);
+    }
+  }
+
+  async function batchDownload() {
+    try {
+      const res = await fetch(`/api/activities/${activityId}/qr_codes/download`);
+      if (!res.ok) { showToast('下载失败', true); return; }
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'qr_codes.zip';
+      a.click();
+      window.URL.revokeObjectURL(url);
+      showToast('开始下载', false);
+    } catch (err) {
+      showToast('下载失败', true);
+    }
+  }
+
+  function showToast(msg, isError) {
+    const toast = document.getElementById('toast');
+    toast.textContent = msg;
+    toast.className = 'fixed top-4 right-4 px-4 py-3 rounded-lg shadow-lg text-white text-sm font-medium z-50 ' + (isError ? 'bg-red-600' : 'bg-green-600');
+    toast.classList.remove('hidden');
+    setTimeout(() => toast.classList.add('hidden'), 3000);
+  }
+
+  loadQRCodes();
+</script>
+{% endblock %}

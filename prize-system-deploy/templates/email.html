@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+
+{% block title %}发送邮件 - {{ activity.name if activity else '活动' }} - 奖品管理系统{% endblock %}
+
+{% block content %}
+<div class="p-8">
+  <div class="flex items-center gap-4 mb-6">
+    <a href="/activities" class="text-gray-500 hover:text-gray-700 transition-colors">
+      <i class="fa-solid fa-arrow-left text-lg"></i>
+    </a>
+    <div>
+      <h1 class="text-2xl font-bold text-gray-800">发送邮件</h1>
+      <p class="text-gray-500 mt-1">{{ activity.name if activity else '' }}</p>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <!-- Left: Template Editor -->
+    <div class="lg:col-span-2 space-y-6">
+      <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+        <h2 class="text-lg font-bold text-gray-800 mb-4">邮件模板</h2>
+        <div class="space-y-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">邮件主题</label>
+            <input type="text" id="email-subject" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none" placeholder="请输入邮件主题" value="恭喜您中奖！">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">邮件内容 (HTML)</label>
+            <textarea id="email-body" rows="16" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none font-mono text-sm resize-none" placeholder="<html>...</html>"><![CDATA[
+<html>
+<body style="font-family: PingFang SC, Microsoft YaHei, sans-serif;">
+  <h2>恭喜您中奖！</h2>
+  <p>您好 {{ name }}，</p>
+  <p>恭喜您在本次活动中获得奖品：<strong>{{ prize }}</strong>。</p>
+  <p>请凭此邮件或二维码前往指定地点领取奖品。</p>
+  <p>如有疑问，请联系活动主办方。</p>
+</body>
+</html>
+]]></textarea>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Recipient List -->
+    <div class="space-y-6">
+      <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-lg font-bold text-gray-800">收件人列表</h2>
+          <button onclick="toggleSelectAll()" class="text-sm text-blue-600 hover:text-blue-700 font-medium">全选 / 取消全选</button>
+        </div>
+        <div id="recipient-list" class="space-y-2 max-h-[400px] overflow-y-auto pr-1">
+          <p class="text-center text-gray-400 py-4">加载中...</p>
+        </div>
+        <div class="mt-4 pt-4 border-t border-gray-100">
+          <p class="text-sm text-gray-600 mb-3">已选择 <span id="selected-count" class="font-bold text-blue-600">0</span> 人</p>
+          <button onclick="sendEmails()" class="w-full px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium flex items-center justify-center gap-2 transition-colors">
+            <i class="fa-solid fa-paper-plane"></i>
+            发送邮件
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast" class="fixed top-4 right-4 px-4 py-3 rounded-lg shadow-lg text-white text-sm font-medium hidden z-50"></div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const activityId = {{ activity.id if activity else 'null' }};
+  let recipients = [];
+
+  async function loadRecipients() {
+    if (!activityId) return;
+    try {
+      const res = await fetch(`/api/activities/${activityId}/winners`);
+      const json = res.ok ? await res.json() : null;
+      const data = (json && json.data) || [];
+      recipients = Array.isArray(data) ? data : [];
+      renderRecipients();
+    } catch (e) {
+      showToast('加载收件人失败', true);
+    }
+  }
+
+  function renderRecipients() {
+    const container = document.getElementById('recipient-list');
+    if (recipients.length === 0) {
+      container.innerHTML = '<p class="text-center text-gray-400 py-4">暂无收件人</p>';
+      updateCount();
+      return;
+    }
+    container.innerHTML = recipients.map((r, i) => `
+      <label class="flex items-center gap-3 p-3 rounded-lg hover:bg-gray-50 cursor-pointer transition-colors border border-gray-100">
+        <input type="checkbox" class="recipient-checkbox w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500" value="${r.id}" data-index="${i}">
+        <div class="flex-1 min-w-0">
+          <p class="text-sm font-medium text-gray-800 truncate">${r.name || '未知'}</p>
+          <p class="text-xs text-gray-500 truncate">${r.email || '无邮箱'} · ${r.prize || '无奖品'}</p>
+        </div>
+      </label>
+    `).join('');
+    document.querySelectorAll('.recipient-checkbox').forEach(cb => {
+      cb.addEventListener('change', updateCount);
+    });
+    updateCount();
+  }
+
+  function toggleSelectAll() {
+    const boxes = document.querySelectorAll('.recipient-checkbox');
+    const allChecked = Array.from(boxes).every(b => b.checked);
+    boxes.forEach(b => b.checked = !allChecked);
+    updateCount();
+  }
+
+  function updateCount() {
+    const count = document.querySelectorAll('.recipient-checkbox:checked').length;
+    document.getElementById('selected-count').textContent = count;
+  }
+
+  async function sendEmails() {
+    const checked = document.querySelectorAll('.recipient-checkbox:checked');
+    if (checked.length === 0) { showToast('请至少选择一位收件人', true); return; }
+    const ids = Array.from(checked).map(cb => parseInt(cb.value));
+    const subject = document.getElementById('email-subject').value.trim();
+    const body = document.getElementById('email-body').value;
+    if (!subject) { showToast('请输入邮件主题', true); return; }
+    try {
+      const res = await fetch(`/api/activities/${activityId}/email`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ winner_ids: ids, subject, body })
+      });
+      if (res.ok) {
+        showToast('邮件发送成功', false);
+      } else {
+        const data = await res.json();
+        showToast(data.message || '发送失败', true);
+      }
+    } catch (err) {
+      showToast('网络错误', true);
+    }
+  }
+
+  function showToast(msg, isError) {
+    const toast = document.getElementById('toast');
+    toast.textContent = msg;
+    toast.className = 'fixed top-4 right-4 px-4 py-3 rounded-lg shadow-lg text-white text-sm font-medium z-50 ' + (isError ? 'bg-red-600' : 'bg-green-600');
+    toast.classList.remove('hidden');
+    setTimeout(() => toast.classList.add('hidden'), 3000);
+  }
+
+  loadRecipients();
+</script>
+{% endblock %}

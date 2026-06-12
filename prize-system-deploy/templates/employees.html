@@ -1,0 +1,318 @@
+{% extends "base.html" %}
+
+{% block title %}员工库管理 - 奖品管理系统{% endblock %}
+
+{% block content %}
+<div class="p-8">
+  <div class="flex items-center justify-between mb-6">
+    <div>
+      <h1 class="text-2xl font-bold text-gray-800">员工库管理</h1>
+      <p class="text-gray-500 mt-1">管理企业员工的姓名、邮箱与部门信息</p>
+    </div>
+    <div class="flex gap-3">
+      <button onclick="openImportModal()" class="px-4 py-2 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 text-gray-700 text-sm font-medium flex items-center gap-2 transition-colors">
+        <i class="fa-solid fa-file-import"></i>
+        批量导入
+      </button>
+      <button onclick="exportEmployees()" class="px-4 py-2 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 text-gray-700 text-sm font-medium flex items-center gap-2 transition-colors">
+        <i class="fa-solid fa-file-export"></i>
+        导出
+      </button>
+      <button onclick="openAddModal()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium flex items-center gap-2 transition-colors">
+        <i class="fa-solid fa-plus"></i>
+        新增员工
+      </button>
+    </div>
+  </div>
+
+  <!-- Search -->
+  <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 mb-6">
+    <div class="relative max-w-md">
+      <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
+      <input type="text" id="search-input" oninput="handleSearch()" class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-sm" placeholder="搜索姓名、邮箱或部门...">
+    </div>
+  </div>
+
+  <!-- Table -->
+  <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead class="bg-gray-50 border-b border-gray-100">
+          <tr>
+            <th class="px-6 py-3 text-left font-medium text-gray-600">姓名</th>
+            <th class="px-6 py-3 text-left font-medium text-gray-600">邮箱</th>
+            <th class="px-6 py-3 text-left font-medium text-gray-600">部门</th>
+            <th class="px-6 py-3 text-left font-medium text-gray-600">更新时间</th>
+            <th class="px-6 py-3 text-right font-medium text-gray-600">操作</th>
+          </tr>
+        </thead>
+        <tbody id="employees-table" class="divide-y divide-gray-100">
+          <tr><td colspan="5" class="px-6 py-8 text-center text-gray-400">加载中...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Add/Edit Modal -->
+<div id="employee-modal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50">
+  <div class="bg-white rounded-xl shadow-xl w-full max-w-md mx-4">
+    <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+      <h3 id="modal-title" class="text-lg font-bold text-gray-800">新增员工</h3>
+      <button onclick="closeModal('employee-modal')" class="text-gray-400 hover:text-gray-600 transition-colors">
+        <i class="fa-solid fa-xmark text-lg"></i>
+      </button>
+    </div>
+    <form id="employee-form" class="p-6 space-y-4">
+      <input type="hidden" id="employee-id">
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">姓名 <span class="text-red-500">*</span></label>
+        <input type="text" id="emp-name" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none" placeholder="请输入姓名" required>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">邮箱 <span class="text-red-500">*</span></label>
+        <input type="email" id="emp-email" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none" placeholder="请输入邮箱" required>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">部门</label>
+        <input type="text" id="emp-department" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none" placeholder="请输入部门">
+      </div>
+      <div class="flex justify-end gap-3 pt-2">
+        <button type="button" onclick="closeModal('employee-modal')" class="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 text-gray-700 text-sm font-medium transition-colors">取消</button>
+        <button type="submit" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium transition-colors">保存</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Import Modal -->
+<div id="import-modal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50">
+  <div class="bg-white rounded-xl shadow-xl w-full max-w-md mx-4">
+    <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+      <h3 class="text-lg font-bold text-gray-800">批量导入员工</h3>
+      <button onclick="closeModal('import-modal')" class="text-gray-400 hover:text-gray-600 transition-colors">
+        <i class="fa-solid fa-xmark text-lg"></i>
+      </button>
+    </div>
+    <div class="p-6 space-y-4">
+      <p class="text-sm text-gray-600">请上传 CSV 或 Excel 文件，包含列：姓名、邮箱、部门</p>
+      <div class="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center hover:border-blue-400 transition-colors cursor-pointer" onclick="document.getElementById('import-file').click()">
+        <i class="fa-solid fa-cloud-arrow-up text-3xl text-gray-400 mb-2"></i>
+        <p class="text-sm text-gray-600">点击或拖拽文件至此处</p>
+        <input type="file" id="import-file" class="hidden" accept=".csv,.xlsx,.xls" onchange="handleFileSelected()">
+      </div>
+      <p id="import-filename" class="text-sm text-gray-700 hidden"></p>
+      <div class="flex justify-end gap-3 pt-2">
+        <button onclick="closeModal('import-modal')" class="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 text-gray-700 text-sm font-medium transition-colors">取消</button>
+        <button onclick="submitImport()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium transition-colors">导入</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast" class="fixed top-4 right-4 px-4 py-3 rounded-lg shadow-lg text-white text-sm font-medium hidden z-50"></div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  let allEmployees = [];
+
+  async function loadEmployees() {
+    const tbody = document.getElementById('employees-table');
+    tbody.innerHTML = '<tr><td colspan="5" class="px-6 py-8 text-center text-gray-400">加载中...</td></tr>';
+    try {
+      const res = await fetch('/api/employees');
+      const json = await res.json();
+      if (!json.success) {
+        showToast(json.message || '加载失败', true);
+        tbody.innerHTML = '<tr><td colspan="5" class="px-6 py-8 text-center text-gray-400">加载失败</td></tr>';
+        return;
+      }
+      allEmployees = json.data || [];
+      renderEmployees(allEmployees);
+    } catch (e) {
+      showToast('加载员工数据失败: ' + e.message, true);
+      tbody.innerHTML = '<tr><td colspan="5" class="px-6 py-8 text-center text-gray-400">加载失败</td></tr>';
+    }
+  }
+
+  function renderEmployees(list) {
+    const tbody = document.getElementById('employees-table');
+    if (list.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" class="px-6 py-8 text-center text-gray-400">暂无数据</td></tr>';
+      return;
+    }
+    tbody.innerHTML = list.map(e => `
+      <tr class="hover:bg-gray-50 transition-colors">
+        <td class="px-6 py-4 font-medium text-gray-800">${e.name || '-'}</td>
+        <td class="px-6 py-4 text-gray-600">${e.email || '-'}</td>
+        <td class="px-6 py-4 text-gray-600">${e.department || '-'}</td>
+        <td class="px-6 py-4 text-gray-500">${e.updated_at ? new Date(e.updated_at).toLocaleString('zh-CN') : '-'}</td>
+        <td class="px-6 py-4 text-right">
+          <button onclick="openEditModal(${e.id})" class="text-blue-600 hover:text-blue-700 text-sm font-medium mr-3">编辑</button>
+          <button onclick="deleteEmployee(${e.id})" class="text-red-600 hover:text-red-700 text-sm font-medium">删除</button>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  function handleSearch() {
+    const kw = document.getElementById('search-input').value.trim().toLowerCase();
+    if (!kw) { renderEmployees(allEmployees); return; }
+    const filtered = allEmployees.filter(e =>
+      (e.name && e.name.toLowerCase().includes(kw)) ||
+      (e.email && e.email.toLowerCase().includes(kw)) ||
+      (e.department && e.department.toLowerCase().includes(kw))
+    );
+    renderEmployees(filtered);
+  }
+
+  function openAddModal() {
+    document.getElementById('employee-form').reset();
+    document.getElementById('employee-id').value = '';
+    document.getElementById('modal-title').textContent = '新增员工';
+    document.getElementById('employee-modal').classList.remove('hidden');
+    document.getElementById('employee-modal').classList.add('flex');
+  }
+
+  function openEditModal(id) {
+    const emp = allEmployees.find(e => e.id === id);
+    if (!emp) return;
+    document.getElementById('employee-id').value = emp.id;
+    document.getElementById('emp-name').value = emp.name || '';
+    document.getElementById('emp-email').value = emp.email || '';
+    document.getElementById('emp-department').value = emp.department || '';
+    document.getElementById('modal-title').textContent = '编辑员工';
+    document.getElementById('employee-modal').classList.remove('hidden');
+    document.getElementById('employee-modal').classList.add('flex');
+  }
+
+  function closeModal(id) {
+    document.getElementById(id).classList.add('hidden');
+    document.getElementById(id).classList.remove('flex');
+  }
+
+  document.getElementById('employee-form').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const id = document.getElementById('employee-id').value;
+    const name = document.getElementById('emp-name').value.trim();
+    const email = document.getElementById('emp-email').value.trim();
+    const department = document.getElementById('emp-department').value.trim();
+    
+    if (!name) {
+      showToast('姓名不能为空', true);
+      return;
+    }
+    
+    const payload = { name, email, department };
+    const btn = e.target.querySelector('button[type="submit"]');
+    const originalText = btn.textContent;
+    btn.textContent = '保存中...';
+    btn.disabled = true;
+    
+    try {
+      const url = id ? `/api/employees/${id}` : '/api/employees';
+      const method = id ? 'PUT' : 'POST';
+      const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (data.success) {
+        showToast(id ? '更新成功' : '添加成功', false);
+        closeModal('employee-modal');
+        document.getElementById('employee-form').reset();
+        await loadEmployees();
+      } else {
+        showToast(data.message || '操作失败', true);
+      }
+    } catch (err) {
+      showToast('网络错误: ' + err.message, true);
+    } finally {
+      btn.textContent = originalText;
+      btn.disabled = false;
+    }
+  });
+
+  async function deleteEmployee(id) {
+    if (!confirm('确定要删除该员工吗？')) return;
+    try {
+      const res = await fetch(`/api/employees/${id}`, { method: 'DELETE' });
+      if (res.ok) {
+        showToast('删除成功', false);
+        loadEmployees();
+      } else {
+        const data = await res.json();
+        showToast(data.message || '删除失败', true);
+      }
+    } catch (err) {
+      showToast('网络错误', true);
+    }
+  }
+
+  function openImportModal() {
+    document.getElementById('import-file').value = '';
+    document.getElementById('import-filename').classList.add('hidden');
+    document.getElementById('import-modal').classList.remove('hidden');
+    document.getElementById('import-modal').classList.add('flex');
+  }
+
+  function handleFileSelected() {
+    const file = document.getElementById('import-file').files[0];
+    if (file) {
+      const fn = document.getElementById('import-filename');
+      fn.textContent = '已选择: ' + file.name;
+      fn.classList.remove('hidden');
+    }
+  }
+
+  async function submitImport() {
+    const file = document.getElementById('import-file').files[0];
+    if (!file) { showToast('请选择文件', true); return; }
+    const formData = new FormData();
+    formData.append('file', file);
+    try {
+      const res = await fetch('/api/employees/import', { method: 'POST', body: formData });
+      if (res.ok) {
+        showToast('导入成功', false);
+        closeModal('import-modal');
+        loadEmployees();
+      } else {
+        const data = await res.json();
+        showToast(data.message || '导入失败', true);
+      }
+    } catch (err) {
+      showToast('网络错误', true);
+    }
+  }
+
+  async function exportEmployees() {
+    try {
+      const res = await fetch('/api/employees/export');
+      if (!res.ok) { showToast('导出失败', true); return; }
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'employees.csv';
+      a.click();
+      window.URL.revokeObjectURL(url);
+      showToast('导出成功', false);
+    } catch (err) {
+      showToast('导出失败', true);
+    }
+  }
+
+  function showToast(msg, isError) {
+    const toast = document.getElementById('toast');
+    toast.textContent = msg;
+    toast.className = 'fixed top-4 right-4 px-4 py-3 rounded-lg shadow-lg text-white text-sm font-medium z-50 ' + (isError ? 'bg-red-600' : 'bg-green-600');
+    toast.classList.remove('hidden');
+    setTimeout(() => toast.classList.add('hidden'), 3000);
+  }
+
+  loadEmployees();
+</script>
+{% endblock %}

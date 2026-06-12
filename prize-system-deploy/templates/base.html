@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}奖品管理系统{% endblock %}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <style>
+    body { font-family: "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .sidebar-link { transition: all 0.2s; }
+    .sidebar-link:hover, .sidebar-link.active { background-color: rgba(255,255,255,0.1); }
+  </style>
+  {% block extra_css %}{% endblock %}
+</head>
+<body class="bg-gray-100 text-gray-800">
+  <div class="flex h-screen">
+    <!-- Sidebar -->
+    <aside class="w-64 bg-gray-900 text-white flex flex-col flex-shrink-0">
+      <div class="p-6 flex items-center gap-3 border-b border-gray-800">
+        <div class="w-10 h-10 bg-blue-600 rounded-lg flex items-center justify-center">
+          <i class="fa-solid fa-gift text-lg"></i>
+        </div>
+        <span class="text-xl font-bold">奖品管理系统</span>
+      </div>
+      <nav class="flex-1 py-4 space-y-1 px-3">
+        {% set nav_items = [
+          ('/index', 'fa-house', '首页'),
+          ('/employees', 'fa-users', '员工库管理'),
+          ('/activities', 'fa-calendar-days', '活动管理'),
+          ('/scan', 'fa-qrcode', '扫码核验'),
+          ('/logs', 'fa-clock-rotate-left', '操作日志'),
+          ('/settings', 'fa-gear', '系统设置')
+        ] %}
+        {% for href, icon, label in nav_items %}
+          <a href="{{ href }}" class="sidebar-link flex items-center gap-3 px-4 py-3 rounded-lg {{ 'active' if request.path == href else '' }}">
+            <i class="fa-solid {{ icon }} w-5 text-center"></i>
+            <span>{{ label }}</span>
+          </a>
+        {% endfor %}
+      </nav>
+      <div class="p-4 border-t border-gray-800">
+        <div class="flex items-center gap-3 mb-3">
+          <div class="w-9 h-9 bg-gray-700 rounded-full flex items-center justify-center">
+            <i class="fa-solid fa-user text-sm"></i>
+          </div>
+          <div class="flex-1 min-w-0">
+            <p id="current-user-name" class="text-sm font-medium truncate">加载中...</p>
+            <p id="current-user-role" class="text-xs text-gray-400 truncate">加载中...</p>
+          </div>
+        </div>
+        <button onclick="logout()" class="w-full flex items-center justify-center gap-2 px-4 py-2 bg-red-600 hover:bg-red-700 rounded-lg text-sm transition-colors">
+          <i class="fa-solid fa-right-from-bracket"></i>
+          <span>退出登录</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="flex-1 overflow-y-auto">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+
+  <script>
+    async function loadCurrentUser() {
+      try {
+        const res = await fetch('/api/me');
+        if (res.ok) {
+          const data = await res.json();
+          document.getElementById('current-user-name').textContent = data.name || data.username || '未知用户';
+          document.getElementById('current-user-role').textContent = data.is_admin ? '管理员' : '普通用户';
+        }
+      } catch (e) {
+        console.error('获取当前用户失败', e);
+      }
+    }
+    loadCurrentUser();
+
+    async function logout() {
+      try {
+        await fetch('/api/logout', { method: 'POST' });
+        window.location.href = '/login';
+      } catch (e) {
+        window.location.href = '/login';
+      }
+    }
+  </script>
+  {% block extra_js %}{% endblock %}
+</body>
+</html>

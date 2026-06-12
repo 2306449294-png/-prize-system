@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+
+{% block title %}首页 - 奖品管理系统{% endblock %}
+
+{% block content %}
+<div class="p-8">
+  <div class="mb-8">
+    <h1 class="text-2xl font-bold text-gray-800">仪表盘</h1>
+    <p class="text-gray-500 mt-1">欢迎回来，以下是系统概览</p>
+  </div>
+
+  <!-- Stat Cards -->
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+    <div class="bg-white rounded-xl shadow-sm p-6 border border-gray-100">
+      <div class="flex items-center justify-between">
+        <div>
+          <p class="text-sm text-gray-500 mb-1">员工总数</p>
+          <p id="stat-employees" class="text-3xl font-bold text-gray-800">-</p>
+        </div>
+        <div class="w-12 h-12 bg-blue-50 rounded-lg flex items-center justify-center">
+          <i class="fa-solid fa-users text-blue-600 text-xl"></i>
+        </div>
+      </div>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm p-6 border border-gray-100">
+      <div class="flex items-center justify-between">
+        <div>
+          <p class="text-sm text-gray-500 mb-1">活动总数</p>
+          <p id="stat-activities" class="text-3xl font-bold text-gray-800">-</p>
+        </div>
+        <div class="w-12 h-12 bg-green-50 rounded-lg flex items-center justify-center">
+          <i class="fa-solid fa-calendar-days text-green-600 text-xl"></i>
+        </div>
+      </div>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm p-6 border border-gray-100">
+      <div class="flex items-center justify-between">
+        <div>
+          <p class="text-sm text-gray-500 mb-1">今日扫码</p>
+          <p id="stat-scans" class="text-3xl font-bold text-gray-800">-</p>
+        </div>
+        <div class="w-12 h-12 bg-purple-50 rounded-lg flex items-center justify-center">
+          <i class="fa-solid fa-qrcode text-purple-600 text-xl"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quick Entry Grid -->
+  <div class="mb-8">
+    <h2 class="text-lg font-bold text-gray-800 mb-4">快捷入口</h2>
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <a href="/employees" class="bg-white rounded-xl shadow-sm p-6 border border-gray-100 hover:shadow-md transition-shadow text-center group">
+        <div class="w-14 h-14 bg-blue-50 rounded-full flex items-center justify-center mx-auto mb-3 group-hover:bg-blue-100 transition-colors">
+          <i class="fa-solid fa-users text-blue-600 text-xl"></i>
+        </div>
+        <p class="font-medium text-gray-800">员工库管理</p>
+      </a>
+      <a href="/activities" class="bg-white rounded-xl shadow-sm p-6 border border-gray-100 hover:shadow-md transition-shadow text-center group">
+        <div class="w-14 h-14 bg-green-50 rounded-full flex items-center justify-center mx-auto mb-3 group-hover:bg-green-100 transition-colors">
+          <i class="fa-solid fa-calendar-days text-green-600 text-xl"></i>
+        </div>
+        <p class="font-medium text-gray-800">活动管理</p>
+      </a>
+      <a href="/scan" class="bg-white rounded-xl shadow-sm p-6 border border-gray-100 hover:shadow-md transition-shadow text-center group">
+        <div class="w-14 h-14 bg-purple-50 rounded-full flex items-center justify-center mx-auto mb-3 group-hover:bg-purple-100 transition-colors">
+          <i class="fa-solid fa-qrcode text-purple-600 text-xl"></i>
+        </div>
+        <p class="font-medium text-gray-800">扫码核验</p>
+      </a>
+      <a href="/logs" class="bg-white rounded-xl shadow-sm p-6 border border-gray-100 hover:shadow-md transition-shadow text-center group">
+        <div class="w-14 h-14 bg-orange-50 rounded-full flex items-center justify-center mx-auto mb-3 group-hover:bg-orange-100 transition-colors">
+          <i class="fa-solid fa-clock-rotate-left text-orange-600 text-xl"></i>
+        </div>
+        <p class="font-medium text-gray-800">操作日志</p>
+      </a>
+    </div>
+  </div>
+
+  <!-- Recent Activities -->
+  <div class="bg-white rounded-xl shadow-sm border border-gray-100">
+    <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+      <h2 class="text-lg font-bold text-gray-800">最近活动</h2>
+      <a href="/activities" class="text-sm text-blue-600 hover:text-blue-700">查看全部</a>
+    </div>
+    <div id="recent-activities" class="divide-y divide-gray-100">
+      <div class="px-6 py-8 text-center text-gray-400">加载中...</div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  async function loadStats() {
+    try {
+      const [empRes, actRes] = await Promise.all([
+        fetch('/api/employees'),
+        fetch('/api/activities')
+      ]);
+      const empJson = empRes.ok ? await empRes.json() : null;
+      const actJson = actRes.ok ? await actRes.json() : null;
+      const employees = (empJson && empJson.data) || [];
+      const activities = (actJson && actJson.data) || [];
+      document.getElementById('stat-employees').textContent = Array.isArray(employees) ? employees.length : 0;
+      document.getElementById('stat-activities').textContent = Array.isArray(activities) ? activities.length : 0;
+    } catch (e) {
+      console.error('加载统计数据失败', e);
+    }
+  }
+
+  async function loadRecentActivities() {
+    try {
+      const res = await fetch('/api/activities?limit=5');
+      const json = res.ok ? await res.json() : null;
+      const data = (json && json.data) || [];
+      const container = document.getElementById('recent-activities');
+      if (!Array.isArray(data) || data.length === 0) {
+        container.innerHTML = '<div class="px-6 py-8 text-center text-gray-400">暂无活动</div>';
+        return;
+      }
+      container.innerHTML = data.map(a => `
+        <div class="px-6 py-4 flex items-center justify-between hover:bg-gray-50 transition-colors">
+          <div class="flex items-center gap-4">
+            <div class="w-10 h-10 bg-blue-50 rounded-lg flex items-center justify-center">
+              <i class="fa-solid fa-calendar-days text-blue-600"></i>
+            </div>
+            <div>
+              <p class="font-medium text-gray-800">${a.name || '未命名活动'}</p>
+              <p class="text-sm text-gray-500">${a.location || ''} · ${a.time || ''}</p>
+            </div>
+          </div>
+          <a href="/activities/${a.id}/winners" class="text-sm text-blue-600 hover:text-blue-700">中奖名单</a>
+        </div>
+      `).join('');
+    } catch (e) {
+      console.error('加载最近活动失败', e);
+    }
+  }
+
+  loadStats();
+  loadRecentActivities();
+</script>
+{% endblock %}

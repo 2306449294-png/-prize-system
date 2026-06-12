@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+
+{% block title %}操作日志 - 奖品管理系统{% endblock %}
+
+{% block content %}
+<div class="p-8">
+  <div class="flex items-center justify-between mb-6">
+    <div>
+      <h1 class="text-2xl font-bold text-gray-800">操作日志</h1>
+      <p class="text-gray-500 mt-1">查看系统操作记录</p>
+    </div>
+    <button onclick="clearLogs()" class="px-4 py-2 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 text-gray-700 text-sm font-medium flex items-center gap-2 transition-colors">
+      <i class="fa-solid fa-trash-can"></i>
+      清空日志
+    </button>
+  </div>
+
+  <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead class="bg-gray-50 border-b border-gray-100">
+          <tr>
+            <th class="px-6 py-3 text-left font-medium text-gray-600">时间</th>
+            <th class="px-6 py-3 text-left font-medium text-gray-600">操作类型</th>
+            <th class="px-6 py-3 text-left font-medium text-gray-600">详情</th>
+            <th class="px-6 py-3 text-left font-medium text-gray-600">操作人</th>
+          </tr>
+        </thead>
+        <tbody id="logs-table" class="divide-y divide-gray-100">
+          <tr><td colspan="4" class="px-6 py-8 text-center text-gray-400">加载中...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast" class="fixed top-4 right-4 px-4 py-3 rounded-lg shadow-lg text-white text-sm font-medium hidden z-50"></div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  async function loadLogs() {
+    try {
+      const res = await fetch('/api/logs');
+      const json = res.ok ? await res.json() : {};
+      const logs = (json.success && Array.isArray(json.data)) ? json.data : [];
+      const tbody = document.getElementById('logs-table');
+      if (logs.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="4" class="px-6 py-8 text-center text-gray-400">暂无日志</td></tr>';
+        return;
+      }
+      tbody.innerHTML = logs.map(log => {
+        const badgeColor = getBadgeColor(log.action);
+        return `
+          <tr class="hover:bg-gray-50 transition-colors">
+            <td class="px-6 py-4 text-gray-500 whitespace-nowrap">${log.created_at ? new Date(log.created_at).toLocaleString('zh-CN') : '-'}</td>
+            <td class="px-6 py-4">
+              <span class="px-2 py-1 ${badgeColor} text-xs font-medium rounded-full">${log.action || '未知'}</span>
+            </td>
+            <td class="px-6 py-4 text-gray-700">${log.detail || '-'}</td>
+            <td class="px-6 py-4 text-gray-600">${log.operator || '-'}</td>
+          </tr>
+        `;
+      }).join('');
+    } catch (e) {
+      showToast('加载日志失败', true);
+    }
+  }
+
+  function getBadgeColor(action) {
+    const map = {
+      '登录': 'bg-blue-50 text-blue-700',
+      '登出': 'bg-gray-100 text-gray-700',
+      '创建': 'bg-green-50 text-green-700',
+      '更新': 'bg-yellow-50 text-yellow-700',
+      '删除': 'bg-red-50 text-red-700',
+      '导入': 'bg-purple-50 text-purple-700',
+      '导出': 'bg-indigo-50 text-indigo-700',
+      '发送邮件': 'bg-pink-50 text-pink-700',
+      '扫码核验': 'bg-cyan-50 text-cyan-700'
+    };
+    return map[action] || 'bg-gray-100 text-gray-700';
+  }
+
+  async function clearLogs() {
+    if (!confirm('确定要清空所有日志吗？此操作不可恢复。')) return;
+    try {
+      const res = await fetch('/api/logs', { method: 'DELETE' });
+      if (res.ok) {
+        showToast('日志已清空', false);
+        loadLogs();
+      } else {
+        const data = await res.json();
+        showToast(data.message || '清空失败', true);
+      }
+    } catch (err) {
+      showToast('网络错误', true);
+    }
+  }
+
+  function showToast(msg, isError) {
+    const toast = document.getElementById('toast');
+    toast.textContent = msg;
+    toast.className = 'fixed top-4 right-4 px-4 py-3 rounded-lg shadow-lg text-white text-sm font-medium z-50 ' + (isError ? 'bg-red-600' : 'bg-green-600');
+    toast.classList.remove('hidden');
+    setTimeout(() => toast.classList.add('hidden'), 3000);
+  }
+
+  loadLogs();
+</script>
+{% endblock %}
